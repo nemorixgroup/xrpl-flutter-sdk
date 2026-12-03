@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.0-dev
+
+Phase 5 closing audit. No new transaction types: cleanup, shared
+validation, robustness and documentation for the DEX and AMM work
+shipped in `0.4.1-dev` to `0.4.7-dev`.
+
+### Changed
+
+- `XrplAmountChecks`: new internal helper (not exported) with
+  `requirePositive`, `requireNonNegative` and `requireLpToken`.
+  `XrplAmmCreate`, `XrplAmmDeposit`, `XrplAmmWithdraw` and
+  `XrplAmmBid` now share it instead of each keeping private copies.
+  Error names and messages are unchanged.
+- `autofill` now reads the account Sequence with
+  `ledger_index: 'current'`, so consecutive transactions get
+  consecutive Sequence numbers without waiting for a ledger to close.
+  This matches the default of xrpl.js and xrpl-py.
+- Issued-currency amount encoding now rejects, with an
+  `XrplCryptoException`, any value with a non-zero digit beyond the
+  16th significant digit, instead of silently truncating it. Trailing
+  zeros are still accepted. Matches the behavior of xrpl-py.
+- `XrplCurrencyAmount` now implements `==`, `hashCode` and
+  `toString`. Equality is structural over the string fields, so `'1'`
+  and `'1.0'` are different values.
+- `XrplAmmDeposit` documentation now lists its known limitations:
+  `TradingFee` is not supported (use `XrplAmmVote`) and `ePrice` is
+  only checked to be positive.
+
+### Tests
+
+- Added tests for `XrplAmountChecks` (+20), the amount serializer
+  precision rules with expected bytes from xrpl-py (+15),
+  `XrplCurrencyAmount` equality (+8) and an integration test that
+  checks `autofill` returns consecutive Sequence numbers across four
+  real payments (+1).
+- Integration tests no longer use fixed seeds. Each test funds its own
+  wallet with `fundTestWallet`, so a Testnet reset cannot break them.
+- Run integration tests with `--concurrency=1`: running several test
+  files at once exceeds the Testnet faucet rate limit (HTTP 429).
+
+### Fixed
+
+- Corrected the test count in the `0.4.7-dev` entry (8 vectors and 8
+  error cases).
+- Corrected the `0.4.6-dev` note that said `auction_slot` and
+  `vote_slots` were not exposed yet; they have been exposed since
+  `0.4.3-dev`.
+
+### Status
+
+Phase 5 (DEX and Cross-Currency) is complete: offers, path finding and
+the full AMM transaction set (create, deposit, withdraw, vote, bid),
+plus this closing audit.  
+Not ready for production use.  
+Next: Conditionals and Channels (`0.5.1-dev`).
+
 ## 0.4.7-dev
 
 ### Added
