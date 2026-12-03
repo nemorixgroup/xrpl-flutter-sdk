@@ -14,6 +14,17 @@ import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
 /// `fee` (for the current transaction cost and ledger index),
 /// instead of duplicating either lookup.
 ///
+/// The `Sequence` is read from the current (open) ledger, by asking
+/// `account_info` for `ledger_index: "current"`, the same choice
+/// `xrpl.js` and `xrpl-py` make for their own `autofill`. Leaving the
+/// ledger out would make the result depend on the server that
+/// answers: a server that only serves validated data can return a
+/// `Sequence` that a transaction you just sent has already used, and
+/// the next transaction then fails with `tefPAST_SEQ`. The open ledger
+/// does not count transactions that are queued but not yet applied;
+/// the SDK sends one transaction at a time, and if you need something
+/// else, set `sequence` yourself.
+///
 /// [feeStrategy] selects which of the `fee` command's several
 /// reported values to use; defaults to [XrplFeeStrategy.openLedger],
 /// the official recommendation for reliable, prompt inclusion.
@@ -128,7 +139,11 @@ Future<T> autofill<T extends XrplTransaction>(
 }
 
 Future<int> _lookUpSequence(XrplConnection connection, String account) async {
-  final accountData = await accountInfo(connection, account);
+  final accountData = await accountInfo(
+    connection,
+    account,
+    ledgerIndex: 'current',
+  );
   final sequenceRaw = accountData['Sequence'];
   if (sequenceRaw is! int) {
     throw const XrplConnectionException(
