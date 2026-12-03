@@ -6,12 +6,15 @@ import 'package:xrpl_flutter_sdk/src/transactions/models/xrpl_payment.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_autofill.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_signer.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_submit_and_wait.dart';
+import 'package:xrpl_flutter_sdk/src/wallet/xrpl_fund_test_wallet.dart';
 import 'package:xrpl_flutter_sdk/src/wallet/xrpl_wallet.dart';
 
 // Integration test: this is the full, real end-to-end pipeline
 // (build, autofill, sign, submit, wait for validation) against the
-// public Testnet server, using the same reusable funded Ed25519
-// wallet as xrpl_tx_submit_integration_test.dart's decisive test.
+// public Testnet server, using a freshly funded Ed25519 wallet. A fixed
+// seed is deliberately not used: Testnet is reset from time to time,
+// and an account that only existed on an earlier version of it would
+// make this test fail for no real reason.
 //
 // Slower than other integration tests by design - it genuinely waits
 // for a real XRPL ledger to close and validate the transaction
@@ -23,11 +26,9 @@ void main() {
         'validated with tesSUCCESS', () async {
       final connection = XrplConnection(XrplEndpoint.testnet);
       await connection.connect();
+      addTearDown(connection.disconnect);
 
-      final wallet = await XrplWallet.fromSeed(
-        'sEd7Z2q98nHustDyrsuieeEVipu4nMi',
-        algorithm: XrplKeyAlgorithm.ed25519,
-      );
+      final wallet = await fundTestWallet(connection);
       final destinationWallet = await XrplWallet.generate(
         algorithm: XrplKeyAlgorithm.ed25519,
       );
@@ -46,8 +47,6 @@ void main() {
       expect(result['validated'], isTrue);
       final meta = result['meta'] as Map<String, dynamic>;
       expect(meta['TransactionResult'], 'tesSUCCESS');
-
-      await connection.disconnect();
     });
   });
 }

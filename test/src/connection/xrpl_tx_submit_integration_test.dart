@@ -8,6 +8,7 @@ import 'package:xrpl_flutter_sdk/src/transactions/binary/xrpl_transaction_serial
 import 'package:xrpl_flutter_sdk/src/transactions/models/xrpl_payment.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_autofill.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_signer.dart';
+import 'package:xrpl_flutter_sdk/src/wallet/xrpl_fund_test_wallet.dart';
 import 'package:xrpl_flutter_sdk/src/wallet/xrpl_wallet.dart';
 
 // Integration test: calls tx() and submit() against the real public
@@ -92,11 +93,10 @@ void main() {
   group(
       'submit against the real public Testnet server (funded '
       'Ed25519 account)', () {
-    // Funded via fundTestWallet - see
-    // xrpl_fund_test_wallet_integration_test.dart for how this
-    // specific account was created and confirmed funded. Restored
-    // here from its seed so the same real, funded account is reused
-    // across test runs instead of needing to re-fund a new one.
+    // The wallet is funded with fundTestWallet on every run. A fixed
+    // seed is deliberately not used: Testnet is reset from time to
+    // time, and an account that only existed on an earlier version of
+    // it would make this test fail for no real reason.
     //
     // This test's real historical significance: an earlier version of
     // it (using a brand-new, unfunded Ed25519 wallet) surfaced a real
@@ -115,10 +115,7 @@ void main() {
       final connection = XrplConnection(XrplEndpoint.testnet);
       await connection.connect();
 
-      final wallet = await XrplWallet.fromSeed(
-        'sEd7Z2q98nHustDyrsuieeEVipu4nMi',
-        algorithm: XrplKeyAlgorithm.ed25519,
-      );
+      final wallet = await fundTestWallet(connection);
       final destinationWallet = await XrplWallet.generate(
         algorithm: XrplKeyAlgorithm.ed25519,
       );
@@ -126,7 +123,7 @@ void main() {
       final payment = XrplPayment(
         account: wallet.classicAddress,
         destination: destinationWallet.classicAddress,
-        // 10 XRP - enough to activate the brand-new destination
+        // 1 XRP - enough to activate the brand-new destination
         // account, which requires at least the 1 XRP base reserve.
         amountDrops: '1000000',
       );
