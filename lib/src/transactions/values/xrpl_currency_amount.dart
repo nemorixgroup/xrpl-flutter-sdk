@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 /// A currency amount that is either plain XRP or an issued currency -
 /// the two forms XRPL's `Amount` binary type represents, used
 /// wherever a transaction field can hold either (for example,
@@ -28,6 +30,12 @@
 /// `const`/literal-style usage in application code, tests, and
 /// examples.
 ///
+/// Equality: two amounts are equal when all four fields are equal,
+/// compared as plain strings. This is structural, not numeric, so
+/// `'1'` and `'1.0'` are different values here even though XRPL
+/// treats them as the same amount. Normalizing decimals is left to the
+/// binary codec, which is the single place that owns that logic.
+///
 /// Example:
 /// ```dart
 /// final sixXrp = XrplCurrencyAmount.xrp('6000000');
@@ -40,6 +48,7 @@
 ///
 /// See:
 /// https://xrpl.org/docs/references/protocol/data-types/basic-data-types#specifying-currency-amounts
+@immutable
 class XrplCurrencyAmount {
   /// Creates a plain XRP amount, in [drops] (1 XRP = 1,000,000
   /// drops).
@@ -88,5 +97,25 @@ class XrplCurrencyAmount {
       'issuer': issuer,
       'value': value,
     };
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is XrplCurrencyAmount &&
+        other.drops == drops &&
+        other.currency == currency &&
+        other.issuer == issuer &&
+        other.value == value;
+  }
+
+  @override
+  int get hashCode => Object.hash(drops, currency, issuer, value);
+
+  @override
+  String toString() {
+    if (isXrp) return 'XrplCurrencyAmount.xrp($drops)';
+    return 'XrplCurrencyAmount.issued('
+        'currency: $currency, issuer: $issuer, value: $value)';
   }
 }
