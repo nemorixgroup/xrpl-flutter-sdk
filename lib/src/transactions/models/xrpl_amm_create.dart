@@ -1,3 +1,4 @@
+import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_amount_checks.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_currency_amount.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_owner_reserve_cost_transaction.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
@@ -154,8 +155,8 @@ class XrplAmmCreate
         'must be between 0 and $maxTradingFee',
       );
     }
-    _requirePositive(amount, 'amount');
-    _requirePositive(amount2, 'amount2');
+    XrplAmountChecks.requirePositive(amount, 'amount');
+    XrplAmountChecks.requirePositive(amount2, 'amount2');
     if (amount.isXrp && amount2.isXrp) {
       throw ArgumentError(
         'An AMM pool can hold at most one XRP asset, but both amount '
@@ -169,24 +170,6 @@ class XrplAmmCreate
       throw ArgumentError(
         'amount and amount2 must be different assets, but both are '
         '${amount.currency} issued by ${amount.issuer}.',
-      );
-    }
-  }
-
-  static void _requirePositive(XrplCurrencyAmount value, String name) {
-    final bool positive;
-    if (value.isXrp) {
-      final drops = BigInt.tryParse(value.drops!);
-      positive = drops != null && drops > BigInt.zero;
-    } else {
-      final parsed = double.tryParse(value.value!);
-      positive = parsed != null && parsed.isFinite && parsed > 0;
-    }
-    if (!positive) {
-      throw ArgumentError.value(
-        value.isXrp ? value.drops : value.value,
-        name,
-        'must be a positive amount',
       );
     }
   }

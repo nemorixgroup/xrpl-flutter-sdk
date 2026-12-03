@@ -1,3 +1,4 @@
+import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_amount_checks.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_asset.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_currency_amount.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
@@ -201,8 +202,8 @@ class XrplAmmBid implements XrplTransaction {
 
     final min = bidMin;
     final max = bidMax;
-    if (min != null) _requireLpTokens(min, 'bidMin');
-    if (max != null) _requireLpTokens(max, 'bidMax');
+    if (min != null) XrplAmountChecks.requireLpToken(min, 'bidMin');
+    if (max != null) XrplAmountChecks.requireLpToken(max, 'bidMax');
 
     final accounts = authAccounts;
     if (accounts != null) {
@@ -221,24 +222,6 @@ class XrplAmmBid implements XrplTransaction {
           'must not include the sending account',
         );
       }
-    }
-  }
-
-  static void _requireLpTokens(XrplCurrencyAmount value, String name) {
-    if (value.isXrp) {
-      throw ArgumentError.value(
-        value.drops,
-        name,
-        'must be LP tokens (an issued currency), not XRP',
-      );
-    }
-    final parsed = double.tryParse(value.value!);
-    if (parsed == null || !parsed.isFinite || parsed <= 0) {
-      throw ArgumentError.value(
-        value.value,
-        name,
-        'must be a positive amount',
-      );
     }
   }
 }

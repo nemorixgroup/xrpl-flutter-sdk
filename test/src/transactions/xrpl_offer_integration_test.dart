@@ -4,14 +4,18 @@ import 'package:xrpl_flutter_sdk/xrpl_flutter_sdk.dart';
 // Integration test: XrplOfferCreate and XrplOfferCancel against the
 // real public Testnet server.
 //
-// Each test uses its own dedicated, separately funded wallet, rather
-// than sharing one across tests. Reusing a single wallet for two
+// Each test uses its own dedicated, freshly funded wallet, rather than
+// sharing one across tests. Reusing a single wallet for two
 // back-to-back transactions from the same file caused intermittent
 // LastLedgerSequence expirations in practice - likely contention on
 // that account's Sequence/queue state between transactions submitted
 // in quick succession. Separate wallets remove that shared state
 // entirely, and this pattern will keep being useful later in Phase 5
 // (Path Finding and AMM both genuinely need multiple accounts).
+//
+// Fixed seeds are deliberately not used: Testnet is reset from time to
+// time, and an account that only existed on an earlier version of it
+// would make these tests fail for no real reason.
 //
 // Setup note: the offer requests a currency ("TST") issued by the
 // same wallet that creates the offer. This is valid on XRPL - an
@@ -30,11 +34,9 @@ void main() {
       () async {
         final connection = XrplConnection(XrplEndpoint.testnet);
         await connection.connect();
+        addTearDown(connection.disconnect);
 
-        final wallet = await XrplWallet.fromSeed(
-          'sEd7Z2q98nHustDyrsuieeEVipu4nMi',
-          algorithm: XrplKeyAlgorithm.ed25519,
-        );
+        final wallet = await fundTestWallet(connection);
 
         // Step 1: create the offer. Sell 1 XRP for 1 TST (self-issued).
         final offerCreate = XrplOfferCreate(
@@ -100,8 +102,6 @@ void main() {
           reason: 'Expected a DeletedNode of type Offer in the metadata, '
               'confirming the offer was actually removed',
         );
-
-        await connection.disconnect();
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -112,11 +112,9 @@ void main() {
       () async {
         final connection = XrplConnection(XrplEndpoint.testnet);
         await connection.connect();
+        addTearDown(connection.disconnect);
 
-        final wallet = await XrplWallet.fromSeed(
-          'sEd7pqNMLD6zoY74h63hsziBfBCmwVp',
-          algorithm: XrplKeyAlgorithm.ed25519,
-        );
+        final wallet = await fundTestWallet(connection);
 
         // A sequence number that predates this account's very first
         // transaction (every funded account's Sequence starts at the
@@ -144,8 +142,6 @@ void main() {
           return deletedNode?['LedgerEntryType'] == 'Offer';
         });
         expect(deletedOffer, isFalse);
-
-        await connection.disconnect();
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -157,11 +153,9 @@ void main() {
       () async {
         final connection = XrplConnection(XrplEndpoint.testnet);
         await connection.connect();
+        addTearDown(connection.disconnect);
 
-        final wallet = await XrplWallet.fromSeed(
-          'sEd7pqNMLD6zoY74h63hsziBfBCmwVp',
-          algorithm: XrplKeyAlgorithm.ed25519,
-        );
+        final wallet = await fundTestWallet(connection);
 
         // OfferSequence >= the transaction's own Sequence is invalid
         // per the official specification - rippled rejects it as
@@ -190,8 +184,6 @@ void main() {
         // A world away from the ~60-100 second LastLedgerSequence
         // expiration window this would have waited out before this fix.
         expect(stopwatch.elapsed, lessThan(const Duration(seconds: 15)));
-
-        await connection.disconnect();
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
