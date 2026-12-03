@@ -1,3 +1,4 @@
+import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_amount_checks.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_asset.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_currency_amount.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
@@ -43,9 +44,16 @@ import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
 /// `tecAMM_EMPTY`, `tecAMM_NOT_EMPTY`, `tecUNFUNDED_AMM`,
 /// `tecAMM_FAILED`, `tecFROZEN`, `tecNO_AUTH`, and others.
 ///
-/// Known limitation: [ePrice] is only checked to be positive. The
-/// documentation says it is expressed "in the deposit asset", but this
-/// SDK does not enforce that the server-side.
+/// Known limitations:
+///
+/// - [ePrice] is only checked to be positive. The documentation says
+///   it is expressed "in the deposit asset", but this SDK does not
+///   enforce that on the client side.
+/// - The optional `TradingFee` field is not supported. The official
+///   page describes it as a vote for the AMM's trading fee, but it
+///   does not say which deposit modes accept it, so it is left out
+///   until that is verified. To vote on the trading fee, use
+///   `XrplAmmVote`.
 ///
 /// See:
 /// https://xrpl.org/docs/references/protocol/transactions/types/ammdeposit
@@ -118,9 +126,8 @@ class XrplAmmDeposit implements XrplTransaction {
         );
 
   /// Deposits exactly [amount] and [amount2] into an empty pool,
-  /// setting its asset ratio and trading fee (`tfTwoAssetIfEmpty`).
-  /// The server rejects it with `tecAMM_NOT_EMPTY` if the pool still
-  /// holds assets.
+  /// setting its asset ratio (`tfTwoAssetIfEmpty`). The server rejects
+  /// it with `tecAMM_NOT_EMPTY` if the pool still holds assets.
   ///
   /// Throws an [ArgumentError] if any rule listed in this class's
   /// documentation is broken.
@@ -349,11 +356,11 @@ class XrplAmmDeposit implements XrplTransaction {
     final lpTokens = lpTokenOut;
 
     if (firstAmount != null) {
-      _requirePositive(firstAmount, 'amount');
+      XrplAmountChecks.requirePositive(firstAmount, 'amount');
       _requireInPool(firstAmount, 'amount');
     }
     if (secondAmount != null) {
-      _requirePositive(secondAmount, 'amount2');
+      XrplAmountChecks.requirePositive(secondAmount, 'amount2');
       _requireInPool(secondAmount, 'amount2');
     }
     if (firstAmount != null &&
@@ -365,17 +372,10 @@ class XrplAmmDeposit implements XrplTransaction {
       );
     }
     if (price != null) {
-      _requirePositive(price, 'ePrice');
+      XrplAmountChecks.requirePositive(price, 'ePrice');
     }
     if (lpTokens != null) {
-      if (lpTokens.isXrp) {
-        throw ArgumentError.value(
-          lpTokens.drops,
-          'lpTokenOut',
-          'must be an LP token (an issued currency), not XRP',
-        );
-      }
-      _requirePositive(lpTokens, 'lpTokenOut');
+      XrplAmountChecks.requireLpToken(lpTokens, 'lpTokenOut');
     }
   }
 
@@ -393,23 +393,5 @@ class XrplAmmDeposit implements XrplTransaction {
   static XrplAsset _assetOf(XrplCurrencyAmount value) {
     if (value.isXrp) return const XrplAsset.xrp();
     return XrplAsset.issued(currency: value.currency!, issuer: value.issuer!);
-  }
-
-  static void _requirePositive(XrplCurrencyAmount value, String name) {
-    final bool positive;
-    if (value.isXrp) {
-      final drops = BigInt.tryParse(value.drops!);
-      positive = drops != null && drops > BigInt.zero;
-    } else {
-      final parsed = double.tryParse(value.value!);
-      positive = parsed != null && parsed.isFinite && parsed > 0;
-    }
-    if (!positive) {
-      throw ArgumentError.value(
-        value.isXrp ? value.drops : value.value,
-        name,
-        'must be a positive amount',
-      );
-    }
   }
 }

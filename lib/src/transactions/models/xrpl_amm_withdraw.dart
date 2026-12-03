@@ -1,3 +1,4 @@
+import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_amount_checks.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_asset.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/values/xrpl_currency_amount.dart';
 import 'package:xrpl_flutter_sdk/src/transactions/xrpl_transaction.dart';
@@ -386,15 +387,15 @@ class XrplAmmWithdraw implements XrplTransaction {
 
     if (firstAmount != null) {
       // tfOneAssetWithdrawAll is the only mode whose Amount may be 0.
-      _requireAmount(
-        firstAmount,
-        'amount',
-        allowZero: flags == tfOneAssetWithdrawAll,
-      );
+      if (flags == tfOneAssetWithdrawAll) {
+        XrplAmountChecks.requireNonNegative(firstAmount, 'amount');
+      } else {
+        XrplAmountChecks.requirePositive(firstAmount, 'amount');
+      }
       _requireInPool(firstAmount, 'amount');
     }
     if (secondAmount != null) {
-      _requireAmount(secondAmount, 'amount2');
+      XrplAmountChecks.requirePositive(secondAmount, 'amount2');
       _requireInPool(secondAmount, 'amount2');
     }
     if (firstAmount != null &&
@@ -406,17 +407,10 @@ class XrplAmmWithdraw implements XrplTransaction {
       );
     }
     if (price != null) {
-      _requireAmount(price, 'ePrice');
+      XrplAmountChecks.requirePositive(price, 'ePrice');
     }
     if (lpTokens != null) {
-      if (lpTokens.isXrp) {
-        throw ArgumentError.value(
-          lpTokens.drops,
-          'lpTokenIn',
-          'must be an LP token (an issued currency), not XRP',
-        );
-      }
-      _requireAmount(lpTokens, 'lpTokenIn');
+      XrplAmountChecks.requireLpToken(lpTokens, 'lpTokenIn');
     }
   }
 
@@ -434,30 +428,5 @@ class XrplAmmWithdraw implements XrplTransaction {
   static XrplAsset _assetOf(XrplCurrencyAmount value) {
     if (value.isXrp) return const XrplAsset.xrp();
     return XrplAsset.issued(currency: value.currency!, issuer: value.issuer!);
-  }
-
-  static void _requireAmount(
-    XrplCurrencyAmount value,
-    String name, {
-    bool allowZero = false,
-  }) {
-    final bool valid;
-    if (value.isXrp) {
-      final drops = BigInt.tryParse(value.drops!);
-      valid = drops != null &&
-          (allowZero ? drops >= BigInt.zero : drops > BigInt.zero);
-    } else {
-      final parsed = double.tryParse(value.value!);
-      valid = parsed != null &&
-          parsed.isFinite &&
-          (allowZero ? parsed >= 0 : parsed > 0);
-    }
-    if (!valid) {
-      throw ArgumentError.value(
-        value.isXrp ? value.drops : value.value,
-        name,
-        allowZero ? 'must not be negative' : 'must be a positive amount',
-      );
-    }
   }
 }
