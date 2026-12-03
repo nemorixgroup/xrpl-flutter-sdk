@@ -73,11 +73,15 @@ class XrplAmountSerializer {
   /// [currency] must be either a standard 3-letter code (for example
   /// `"USD"`) or a 40-character hex currency code. [value] is a
   /// decimal string, normalized to the official 16-significant-digit
-  /// mantissa range before encoding.
+  /// mantissa range before encoding. Zeros past the 16th digit are
+  /// fine (they lose nothing), but a non-zero digit past the 16th
+  /// cannot be represented, so it is rejected instead of being
+  /// silently dropped; the official `xrpl-py` codec does the same.
   ///
   /// Throws an [XrplCryptoException] if [value] isn't a valid decimal
-  /// number, if its magnitude is out of the representable exponent
-  /// range, or if [issuer]'s checksum is invalid (via
+  /// number, if it has more than 16 significant digits, if its
+  /// magnitude is out of the representable exponent range, or if
+  /// [issuer]'s checksum is invalid (via
   /// [XrplBinaryPrimitives.encodeAccountId]'s underlying decoding).
   static Uint8List encodeIssuedCurrencyAmount({
     required String currency,
@@ -225,10 +229,16 @@ class XrplAmountSerializer {
       exponent -= pad;
     } else if (digits.length > _mantissaDigits) {
       final cut = digits.length - _mantissaDigits;
-      // Truncated, not rounded - this SDK's current use (TrustSet
-      // limits) does not need sub-mantissa precision; rounding can
-      // be added if a real need for more than 16 significant digits
-      // of precision arises.
+      // An issued amount holds 16 significant digits at most. Extra
+      // trailing zeros lose nothing, but a non-zero digit past the
+      // 16th cannot be represented, and dropping it silently would
+      // change the amount. The official xrpl-py codec rejects it too.
+      if (digits.substring(_mantissaDigits).contains(RegExp('[1-9]'))) {
+        throw XrplCryptoException(
+          'value "$value" has more than $_mantissaDigits significant '
+          'digits, which an issued-currency amount cannot hold exactly.',
+        );
+      }
       mantissa = BigInt.parse(digits.substring(0, _mantissaDigits));
       exponent += cut;
     } else {

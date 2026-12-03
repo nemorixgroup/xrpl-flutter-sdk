@@ -136,6 +136,62 @@ void main() {
   });
 
   group(
+      'XrplAmountSerializer.encodeIssuedCurrencyAmount precision '
+      '(expected bytes from xrpl-py)', () {
+    Uint8List valueBytes(String value) {
+      return XrplAmountSerializer.encodeIssuedCurrencyAmount(
+        currency: 'USD',
+        issuer: 'rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B',
+        value: value,
+      ).sublist(0, 8);
+    }
+
+    test('accepts exactly 16 significant digits', () {
+      expect(
+        valueBytes('1234567890123456'),
+        _hexToBytes('d84462d53c8abac0'),
+      );
+      expect(
+        valueBytes('0.1234567890123456'),
+        _hexToBytes('d44462d53c8abac0'),
+      );
+    });
+
+    test('accepts zeros past the 16th digit, which lose nothing', () {
+      expect(
+        valueBytes('10000000000000000'),
+        _hexToBytes('d8838d7ea4c68000'),
+      );
+      expect(
+        valueBytes('1000000000000000000'),
+        _hexToBytes('d9038d7ea4c68000'),
+      );
+      expect(
+        valueBytes('1.0000000000000000'),
+        _hexToBytes('d4838d7ea4c68000'),
+      );
+      expect(
+        valueBytes('0.10000000000000000'),
+        _hexToBytes('d4438d7ea4c68000'),
+      );
+    });
+
+    test('throws instead of silently dropping a non-zero 17th digit', () {
+      for (final value in [
+        '12345678901234567',
+        '0.12345678901234567',
+        '99999999999999999999',
+      ]) {
+        expect(
+          () => valueBytes(value),
+          throwsA(isA<XrplCryptoException>()),
+          reason: value,
+        );
+      }
+    });
+  });
+
+  group(
       'XrplAmountSerializer.encodeIssuedCurrencyAmount currency '
       'validation', () {
     test(
